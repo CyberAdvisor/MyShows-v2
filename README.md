@@ -4,6 +4,8 @@ A simple TV episode tracker that keeps your list the same on all your devices: k
 
 Hosted at **https://v2.myshows.fyi**
 
+> **My Shows has moved.** My Shows 3 at **https://myshows.fyi/myshows/** replaces V2. It reads the same gist, so connect it with your GitHub token (Settings › Sync) and your list comes across. v2.myshows.fyi will stop working in about a month. V2.9.1 shows a notice in the app, with a button that copies the token you already use. New code is in [CyberAdvisor/MyShows](https://github.com/CyberAdvisor/MyShows).
+
 ## V2 vs V1
 
 **V1 and V2 are totally separate apps.** They have separate code, separate websites, and separate data.

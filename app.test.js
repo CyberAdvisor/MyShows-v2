@@ -1806,6 +1806,64 @@ async function testFullStorageIsSilent() {
   console.log('testFullStorageIsSilent passed.');
 }
 
+// =====================================================================
+// MOVED-1 (2.9.1): My Shows has moved to myshows.fyi
+// =====================================================================
+
+const MOVED_URL = 'https://myshows.fyi/myshows/';
+
+async function testMovedNoticeEverywhere() {
+  const env = await start({ library: [{ showId: 501, platform: 'Hulu', watchedEpisodeId: 1002 }] });
+  const notice = () => env.doc.getElementById('moved-notice');
+  assert.ok(notice(), 'shown on the main display');
+  assert.ok(notice().textContent.includes('My Shows has moved to myshows.fyi'), 'says where it moved');
+  assert.ok(notice().textContent.includes('GitHub token'), 'says to have the token ready');
+  assert.ok(notice().textContent.includes('Settings › Sync'), 'says where to paste it');
+  const link = env.doc.getElementById('moved-link');
+  assert.strictEqual(link.getAttribute('href'), MOVED_URL, 'links to the new address');
+  assert.strictEqual(link.getAttribute('target'), '_blank', 'opens it in the browser, leaving this app open');
+  assert.ok(env.doc.getElementById('copy-token-btn'), 'offers to copy the token');
+  assert.deepStrictEqual(rowTitles(env), ['The Bear'], 'the list still works under it');
+  click(env, 'tab-settings');
+  await wait(5);
+  assert.ok(notice(), 'shown on Settings');
+  click(env, 'settings-sync');
+  await wait(5);
+  assert.ok(notice(), 'shown on Settings › Sync');
+  click(env, 'tab-add');
+  await wait(5);
+  assert.ok(!notice(), 'not on Add Show');
+  const setup = await start();
+  assert.ok(setup.doc.getElementById('moved-notice'), 'shown on Setup');
+  assert.ok(setup.doc.getElementById('moved-notice').textContent.includes('start there'), 'new users are sent to the new address');
+  assert.ok(!setup.doc.getElementById('copy-token-btn'), 'no token to copy before connecting');
+  console.log('testMovedNoticeEverywhere passed.');
+}
+
+async function testCopyToken() {
+  const env = await start({ library: [] });
+  const copied = [];
+  Object.defineProperty(env.window.navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { copied.push(t); return Promise.resolve(); } } });
+  click(env, 'copy-token-btn');
+  await wait(10);
+  assert.deepStrictEqual(copied, ['good'], 'the token on this device is copied');
+  assert.ok(text(env, '#moved-notice').includes('Token copied'), 'confirmed');
+  assert.ok(!env.doc.getElementById('token-reveal'), 'not shown on screen');
+  assert.strictEqual(env.gh.calls.filter(c => c.method !== 'GET').length, 0, 'nothing written anywhere');
+
+  // No clipboard (or it refuses): the token is shown to copy by hand.
+  const env2 = await start({ library: [] });
+  Object.defineProperty(env2.window.navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
+  click(env2, 'copy-token-btn');
+  await wait(10);
+  const field = env2.doc.getElementById('token-reveal');
+  assert.ok(field, 'the token is shown instead');
+  assert.strictEqual(field.value, 'good');
+  assert.ok(field.readOnly, 'read-only');
+  assert.ok(text(env2, '#moved-notice').includes('Couldn’t copy'), 'says why');
+  console.log('testCopyToken passed.');
+}
+
 (async () => {
   try {
     await testSetupBlocksAppUntilConnected();
@@ -1864,6 +1922,8 @@ async function testFullStorageIsSilent() {
     await testGoneOverridesSavedData();
     await testSynopsisNotSaved();
     await testFullStorageIsSilent();
+    await testMovedNoticeEverywhere();
+    await testCopyToken();
     console.log('All app integration tests passed.');
     openWindows.forEach(w => w.close());
   } catch (err) {

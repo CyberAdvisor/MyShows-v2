@@ -411,6 +411,20 @@
   .loading-line { font-size: 13px; color: var(--text-muted); margin: 10px 0 0; }
 
   /* --- MSG-1: dismissible messages above the list --- */
+  /* MOVED-1 (2.9.1): My Shows has moved to myshows.fyi */
+  .moved-notice {
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: var(--accent-bg);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .moved-notice p { margin: 0 0 8px; }
+  .moved-notice .moved-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .moved-notice .moved-open { font-weight: 600; color: var(--accent); }
+  .moved-notice input { width: 100%; margin-top: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
   .notice {
     display: flex;
     align-items: flex-start;
@@ -483,8 +497,9 @@ var SCHEMA_VERSION = 1;                      // GST-1
 var SYNC_DEBOUNCE_MS = 2000;                 // GST-4
 var TVMAZE_API = 'https://api.tvmaze.com';
 var GITHUB_API = 'https://api.github.com';
+var MOVED_URL = 'https://myshows.fyi/myshows/'; // MOVED-1: My Shows 3, which replaces V2
 var TOKEN_HELP_URL = 'https://github.com/CyberAdvisor/MyShows-v2#creating-your-github-token';
-var APP_VERSION = '2.9.0';                   // VER-1: must match the newest changelog entry
+var APP_VERSION = '2.9.1';                   // VER-1: must match the newest changelog entry
 var CONFIRM_MS = 5000;                       // ADD-5: how long the add confirmation shows
 var TVMAZE_MAX_REQUESTS = 20;                // LOAD-2: once TVmaze has refused a request (429), pace to about 20 requests...
 var TVMAZE_WINDOW_MS = 10000;                // ...per 10 seconds, TVmaze's limit from one IP address
@@ -1556,6 +1571,49 @@ function formatDate(airdate) {
 
 // --- Shared chrome ------------------------------------------------------
 
+// MOVED-1 (2.9.1): My Shows has moved to myshows.fyi. Shown at the top of
+// the main display, Settings, Settings › Sync and Setup. With a token on
+// this device it offers to copy it, to paste at the new address.
+function movedNoticeHtml() {
+  var html = '<div class="moved-notice" id="moved-notice">';
+  if (isConnected()) {
+    html += '<p><strong>My Shows has moved to myshows.fyi.</strong> This address will stop working in about a month. ' +
+      'Have your GitHub token ready: open the new address, go to Settings › Sync, paste the token and tap Connect. ' +
+      'Your list loads from the same gist. On iPhone or iPad, add the new address to your Home Screen.</p>';
+  } else {
+    html += '<p><strong>My Shows has moved to myshows.fyi.</strong> This address will stop working in about a month, ' +
+      'so please start there. If you already use My Shows with a GitHub token, connect it there in Settings › Sync.</p>';
+  }
+  html += '<div class="moved-actions"><a class="moved-open" id="moved-link" href="' + MOVED_URL + '" target="_blank" rel="noopener">Open myshows.fyi ›</a>';
+  if (isConnected()) html += '<button id="copy-token-btn">Copy my token</button>';
+  html += '</div><div id="moved-status"></div></div>';
+  return html;
+}
+
+function bindMovedNotice() {
+  var btn = document.getElementById('copy-token-btn');
+  if (btn) btn.onclick = copyToken;
+}
+
+// Copies this device's token. If the browser can't, shows it in a
+// read-only field to copy by hand. Nothing is sent anywhere.
+function copyToken() {
+  var status = document.getElementById('moved-status');
+  if (!status || !isConnected()) return;
+  var token = sync.settings.token;
+  function reveal() {
+    status.innerHTML = '<p class="hint" style="margin:8px 0 0;">Couldn’t copy it here. Select the token below and copy it:</p>' +
+      '<input type="text" id="token-reveal" readonly autocomplete="off" autocapitalize="off" spellcheck="false" value="' + escapeHtml(token) + '" />';
+    var field = document.getElementById('token-reveal');
+    field.readOnly = true;
+    field.onfocus = function () { field.select(); };
+  }
+  if (!navigator.clipboard || !navigator.clipboard.writeText) { reveal(); return; }
+  navigator.clipboard.writeText(token).then(function () {
+    status.innerHTML = '<p class="hint" style="margin:8px 0 0;">✓ Token copied. Paste it at myshows.fyi in Settings › Sync.</p>';
+  }, reveal);
+}
+
 var SYNC_LABELS = { synced: '✓ Synced', syncing: '⟳ Syncing…', offline: 'Offline', error: '⚠ Sync error' };
 
 function syncIndicatorHtml() {
@@ -1589,6 +1647,7 @@ function bindChrome(onBack) {
   if (ind) ind.onclick = openSync;
   var back = document.getElementById('back-btn');
   if (back && onBack) back.onclick = onBack;
+  bindMovedNotice();
 }
 
 // Updates only the indicator so a sync never rebuilds a screen the user
@@ -1643,6 +1702,7 @@ function renderLoading() {
 function renderSetup() {
   var su = state.setup;
   var html = '<div class="app-header"><div><span class="wordmark">My Shows</span>' + versionLineHtml() + '</div></div>';
+  html += movedNoticeHtml();
 
   if (su.choices) {
     html += screenTitleHtml('Choose your list', false);
@@ -1790,7 +1850,7 @@ var README_URL = 'https://github.com/CyberAdvisor/MyShows-v2#readme';
 var ABOUT_LINK_HTML = '<a class="about-link" id="about-link" href="' + README_URL + '" target="_blank" rel="noopener">About My Shows &amp; how to use</a>';
 
 function renderList() {
-  var html = appHeaderHtml();
+  var html = appHeaderHtml() + movedNoticeHtml();
 
   if (state.library.length === 0) {
     html += '<div id="notices">' + noticesHtml() + '</div>';
@@ -2357,7 +2417,7 @@ function syncStatusLine() {
 }
 
 function renderSettings() {
-  var html = appHeaderHtml();
+  var html = appHeaderHtml() + movedNoticeHtml();
   html += screenTitleHtml('Settings', false);
   html += '<div class="card-list">';
   html += '<button class="settings-row" id="settings-sync"><p class="row-title">Sync</p><p class="row-sub">' + escapeHtml(syncStatusLine()) + '</p></button>';
@@ -2376,7 +2436,7 @@ function renderSettings() {
 function renderSync() {
   var ui = state.syncUi;
   var s = sync.settings;
-  var html = appHeaderHtml();
+  var html = appHeaderHtml() + movedNoticeHtml();
   html += screenTitleHtml('Sync', true);
 
   html += '<p class="status-line">' + (sync.status === 'synced' ? '✓ Connected' : escapeHtml(SYNC_LABELS[sync.status])) + '</p>';
